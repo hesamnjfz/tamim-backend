@@ -1,0 +1,175 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+model User {
+  id               String           @id @default(cuid())
+  name             String
+  mobile           String           @unique
+  role             UserRole         @default(USER)
+  joinedAt         DateTime         @default(now())
+  contracts        Contract[]
+  activityLogs     ActivityLog[]    @relation("ActorActivities")
+  refreshTokens    RefreshToken[]
+  notifications    Notification[]
+  supportTickets   SupportTicket[]
+
+  @@map("users")
+}
+
+model OtpChallenge {
+  id        String   @id @default(cuid())
+  mobile    String
+  codeHash  String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([mobile])
+  @@map("otp_challenges")
+}
+
+/// نشستٔ رفرش با jti داخل JWT
+model RefreshToken {
+  jti       String    @id
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Contract {
+  id             String         @id @default(uuid())
+  contractNumber String         @unique
+  title          String
+  description    String?
+  amount         Decimal        @db.Decimal(20, 2)
+  status         ContractStatus @default(ACTIVE)
+  startDate      DateTime
+  endDate        DateTime?
+  userId         String
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([status])
+  @@map("contracts")
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  action      String
+  description String?
+  metadata    Json?
+  actorId     String?
+  actor       User?    @relation("ActorActivities", fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+  @@map("activity_logs")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([type])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model LegalCase {
+  id        String   @id @default(uuid())
+  title     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+  @@map("legal_cases")
+}
+
+enum MessageTarget {
+  ALL
+  ADMINS
+  USERS
+}
+
+enum SendType {
+  SMS
+  NOTIFICATION
+  BOTH
+}
+
+model GroupMessage {
+  id        String        @id @default(cuid())
+  title     String
+  content   String
+  target    MessageTarget
+  type      SendType
+  createdAt DateTime      @default(now())
+
+  @@index([target])
+  @@index([type])
+  @@index([createdAt])
+  @@map("group_messages")
+}
+
+enum ContractStatus {
+  ACTIVE
+  COMPLETED
+  SUSPENDED
+}
+
+enum TicketStatus {
+  PENDING
+  ANSWERED
+  CLOSED
+}
+
+enum TicketPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+model SupportTicket {
+  id        String          @id @default(cuid())
+  subject   String
+  status    TicketStatus    @default(PENDING)
+  priority  TicketPriority  @default(MEDIUM)
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([priority])
+  @@index([updatedAt])
+  @@map("support_tickets")
+}
